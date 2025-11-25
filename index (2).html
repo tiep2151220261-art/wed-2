@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Quản Lý Rác – Đồng Bộ Đám Mây</title>
+  <style>
+    :root {
+      --color-primary: #1976d2;
+      --color-primary-hover: #1565c0;
+      --color-success: #23b486;
+      --color-bg: #f9f9f9;
+      --color-card: #fff;
+      --color-border: #bbb;
+      --color-text: #333;
+    }
+    body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif; margin:0; padding:20px; background:var(--color-bg); color:var(--color-text);}
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 15px; background: var(--color-card); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);}
+    .sync-status { display: flex; align-items: center; gap: 8px; font-size: 14px;}
+    .sync-indicator { width: 12px; height: 12px; border-radius: 50%; background: #ccc; animation: pulse 2s infinite;}
+    .sync-indicator.synced { background: #23b486;}
+    .sync-indicator.syncing { background: #ffa500;}
+    .sync-indicator.error { background: #ef5350;}
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; }}
+    .tabs, .depart-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab-btn, .depart-tab {
+      padding: 10px 30px;
+      border-radius:8px 8px 0 0;
+      border:none;
+      background:#eee;
+      color:#1976d2;
+      font-weight:600;
+      cursor:pointer;
+      transition: color 0.3s, background 0.3s;
+    }
+    .tab-btn.active { background:#1976d2; color:#fff;}
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    h2 { margin-top: 30px; color: var(--color-primary); font-size: 1.5em; }
+    .alert { padding:12px 16px; margin:10px 0; border-radius:6px; display:none; font-size:14px;}
+    .alert-success { background: #d4edda; color:#155724; border: 1px solid #c3e6cb;}
+    .alert-error { background: #f8d7da; color:#721c24; border: 1px solid #f5c6cb;}
+    .alert-info { background: #d1ecf1; color:#0c5460; border: 1px solid #bee5eb;}
+    form { background: var(--color-card); padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); max-width: 800px;}
+    form label { display: block; margin: 12px 0 6px 0; font-weight: 500; font-size: 14px;}
+    input, select, textarea { width: calc(100% - 24px); padding: 10px; margin-bottom: 5px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; font-family: inherit;}
+    textarea { resize: vertical; min-height: 60px;}
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--color-primary); box-shadow:0 0 0 3px rgba(25,118,210,0.1);}
+    .table-wrap { overflow-x:auto; margin-top:20px;}
+    table { border-collapse:collapse; margin:20px 0; width:100%; background:var(--color-card); border-radius:8px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+    th, td { border:1px solid #e0e0e0; padding:12px 8px; text-align:center; font-size:14px;}
+    th { background: #e3f2fd; color: var(--color-primary); font-weight:600;}
+    tr:nth-child(even) { background: #f8f9fa;}
+    tr:hover { background:#f0f7fa;}
+    .btn { background:var(--color-primary); color:#fff; border:none; padding:10px 24px; font-weight:600; border-radius:6px; cursor:pointer; font-size:14px; transition:background 0.3s; margin-right:10px; margin-top:10px;}
+    .btn:hover { background:var(--color-primary-hover);}
+    .btn:disabled { opacity: 0.5; cursor: not-allowed;}
+    .download-btn { background:var(--color-success);}
+    .download-btn:hover { background:#1e9e71;}
+    .kpi-row { display: flex; margin: 20px 0; gap: 15px; flex-wrap: wrap;}
+    .kpi-block { background:var(--color-card); border:1px solid #e0e0e0; border-radius:8px; padding:16px 20px; flex:1; min-width:140px; box-shadow:0 2px 8px rgba(0,0,0,0.08);}
+    .kpi-title { font-size:13px; color:#666; margin-bottom:8px;}
+    .kpi-num { font-size:1.5em; font-weight:700;}
+    .chart-bar { height:200px; display:flex; align-items:flex-end; gap:30px; padding:20px; background: var(--color-card); border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.08);}
+    .bar { background:linear-gradient(to top,#1976d2,#42a5f5); width:50px; margin-top:auto; border-radius:8px 8px 0 0; display:flex; align-items:flex-end; justify-content:center; transition:all 0.3s; position:relative;}
+    .bar span { writing-mode:vertical-lr; font-size:14px; color:#fff; font-weight:600;}
+    .bar:hover { transform:translateY(-5px); box-shadow:0 4px 12px rgba(25,118,210,0.3);}
+    .chart-wrap { display:flex; flex-wrap:wrap; gap:25px; margin:15px 0;}
+    .chart-wrap canvas { background:var(--color-card); border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.1); padding:16px; width:350px !important; height:260px !important;}
+    @media (max-width: 900px) { .chart-wrap {flex-direction:column;} .chart-wrap canvas {width:100% !important; height:250px !important;} }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="header">
+    <h1 style="margin:0; font-size:1.8em;">🌱 Dashboard Quản Lý Rác</h1>
+    <div class="sync-status">
+      <div class="sync-indicator" id="syncIndicator"></div>
+      <span id="syncText">Đang kết nối...</span>
+    </div>
+  </div>
+  
+  <div id="alertBoxMain" class="alert"></div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('input')">Nhập liệu</button>
+    <button class="tab-btn" onclick="showTab('dashboard')">Dashboard Tổng hợp</button>
+  </div>
+
+  <div id="tab-input" class="tab-content active">
+    <h2>📊 Nhập Dữ Liệu Mới</h2>
+    <div id="alertBox" class="alert"></div>
+    <form id="wasteForm" autocomplete="off">
+      <label>📅 Ngày: <span style="color: red;">*</span></label>
+      <input type="date" id="ngay" required>
+      
+      <label>🏢 Bộ phận: <span style="color: red;">*</span></label>
+      <select id="bophan" required>
+        <option value="">--Chọn bộ phận--</option>
+        <option>Bếp</option>
+        <option>Nhà Hàng</option>
+        <option>Nhân Sự</option>
+        <option>Kế Toán</option>
+        <option>Public</option>
+      </select>
+      
+      <label>🗑️ Loại rác: <span style="color: red;">*</span></label>
+      <select id="loairac" required>
+        <option value="">--Chọn loại rác--</option>
+        <option>Hữu cơ</option>
+        <option>Tái chế</option>
+        <option>Khó tái chế</option>
+        <option>Nguy hại</option>
+      </select>
+      
+      <label>⚖️ Trọng lượng (kg): <span style="color: red;">*</span></label>
+      <input type="number" id="trongluong" min="0" step="0.01" placeholder="Ví dụ: 2.5" required>
+      
+      <label>🧪 Thể tích (ml):</label>
+      <input type="number" id="thetich" min="0" step="1" placeholder="Ví dụ: 1000">
+      
+      <label>♻️ Đường đi của rác:</label>
+      <select id="duongdi">
+        <option value="">--Chọn--</option>
+        <option>Làm enzym</option>
+        <option>Vườn</option>
+        <option>Tái sử dụng/Ve chai/cho heo</option>
+        <option>Thải ra môi trường</option>
+      </select>
+      
+      <label>📝 Ghi chú:</label>
+      <textarea id="ghichu" placeholder="Nhập ghi chú thêm nếu cần..."></textarea>
+      
+      <button type="submit" class="btn" id="submitBtn">➕ Thêm dữ liệu</button>
+      <button type="button" class="btn download-btn" onclick="exportCSV()">📥 Tải xuống Excel (CSV)</button>
+      <button type="button" class="btn" onclick="loadFromCloud()" style="background:#ff9800;">🔄 Tải lại từ Google Sheets</button>
+    </form>
+
+    <div class="kpi-row" id="kpis"></div>
+
+    <h2 style="font-size:1.3em;">📋 Bảng tổng hợp dữ liệu</h2>
+    <div class="table-wrap">
+      <table id="wasteTable">
+        <thead>
+          <tr>
+            <th>Ngày</th>
+            <th>Bộ phận</th>
+            <th>Loại rác</th>
+            <th>Trọng lượng (kg)</th>
+            <th>Thể tích (ml)</th>
+            <th>Đường đi của rác</th>
+            <th>Ghi chú</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <h2 style="font-size:1.3em;">📊 Biểu đồ tổng hợp theo loại rác</h2>
+    <div id="barchart" class="chart-bar"></div>
+  </div>
+
+  <div id="tab-dashboard" class="tab-content">
+    <h2>📊 Dashboard Tổng Hợp</h2>
+    <div class="depart-tabs">
+      <button class="depart-tab active" onclick="showDepartTab2('TongHop')">Tổng hợp</button>
+      <button class="depart-tab" onclick="showDepartTab2('Bep')">Bếp</button>
+      <button class="depart-tab" onclick="showDepartTab2('NhaHang')">Nhà Hàng</button>
+      <button class="depart-tab" onclick="showDepartTab2('Public')">Public</button>
+      <button class="depart-tab" onclick="showDepartTab2('KeToan')">Kế Toán</button>
+      <button class="depart-tab" onclick="showDepartTab2('NhanSu')">Nhân Sự</button>
+    </div>
+    <div id="dashboard-modern"></div>
+  </div>
+
+  <script>
+    // ===== CẤU HÌNH - THAY ĐỔI URL NÀY =====
+    const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxC9fRYGqz5EMqicjDkPsnHpzKvBDICUEnOhE4QCd6_n4qRVTtmyl3rj9YVJ-rYwHTC/exec';
+    
+    // ===== BIẾN TOÀN CỤC =====
+    const DEPARTMENT_COLOR = {
+      "Bếp": "#e67e22",
+      "Nhà Hàng": "#3498db",
+      "Public": "#27ae60",
+      "Kế Toán": "#9b59b6",
+      "Nhân Sự": "#e74c3c"
+    };
+
+    let data = [];
+    let syncStatus = 'disconnected'; // disconnected, syncing, synced, error
+    let autoSyncInterval = null;
+
+    // ===== HÀM HIỂN THỊ TRẠNG THÁI =====
+    function updateSyncStatus(status, message) {
+      syncStatus = status;
+      const indicator = document.getElementById('syncIndicator');
+      const text = document.getElementById('syncText');
+      
+      indicator.className = 'sync-indicator';
+      
+      switch(status) {
+        case 'synced':
+          indicator.classList.add('synced');
+          text.textContent = message || '✓ Đã đồng bộ';
+          break;
+        case 'syncing':
+          indicator.classList.add('syncing');
+          text.textContent = message || '⟳ Đang đồng bộ...';
+          break;
+        case 'error':
+          indicator.classList.add('error');
+          text.textContent = message || '✗ Lỗi kết nối';
+          break;
+        default:
+          text.textContent = message || 'Chưa kết nối';
+      }
+    }
+
+    function showAlert(message, type, target = 'alertBox') {
+      const alertBox = document.getElementById(target);
+      alertBox.textContent = message;
+      alertBox.className = 'alert alert-' + type;
+      alertBox.style.display = 'block';
+      setTimeout(() => { alertBox.style.display = 'none'; }, 5000);
+    }
+
+    // ===== TẢI DỮ LIỆU TỪ GOOGLE SHEETS =====
+    async function loadFromCloud() {
+      try {
+        updateSyncStatus('syncing', '⟳ Đang tải dữ liệu...');
+        
+        const response = await fetch(GOOGLE_SCRIPT_URL + '?action=get');
+        const cloudData = await response.json();
+        
+        if (Array.isArray(cloudData) && cloudData.length > 0) {
+          // Map dữ liệu từ Google Sheets
+          data = cloudData.map(row => ({
+            ngay: row.ngay || row.Ngày || '',
+            bophan: row.bophan || row['Bộ phận'] || '',
+            loairac: row.loairac || row['Loại rác'] || '',
+            trongluong: row.trongluong || row['Trọng lượng (kg)'] || '',
+            thetich: row.thetich || row['Thể tích (ml)'] || '',
+            duongdi: row.duongdi || row['Đường đi của rác'] || '',
+            ghichu: row.ghichu || row['Ghi chú'] || ''
+          })).filter(row => row.ngay && row.bophan); // Lọc dòng trống
+          
+          localStorage.setItem('wasteData', JSON.stringify(data));
+          updateTable();
+          updateSyncStatus('synced', `✓ Đã tải ${data.length} dòng dữ liệu`);
+          showAlert(`✅ Đã tải thành công ${data.length} dòng dữ liệu từ Google Sheets!`, 'success', 'alertBoxMain');
+        } else {
+          updateSyncStatus('synced', '✓ Chưa có dữ liệu');
+          showAlert('ℹ️ Chưa có dữ liệu trong Google Sheets', 'info', 'alertBoxMain');
+        }
+      } catch (error) {
+        console.error('Lỗi tải dữ liệu:', error);
+        updateSyncStatus('error', '✗ Không thể tải');
+        showAlert('⚠️ Không thể kết nối Google Sheets. Kiểm tra URL hoặc quyền truy cập.', 'error', 'alertBoxMain');
+        
+        // Fallback: load từ localStorage
+        const localData = localStorage.getItem('wasteData');
+        if (localData) {
+          data = JSON.parse(localData);
+          updateTable();
+        }
+      }
+    }
+
+    // ===== GỬI DỮ LIỆU LÊN GOOGLE SHEETS =====
+    async function sendToCloud(newData) {
+      try {
+        updateSyncStatus('syncing', '⟳ Đang lưu...');
+        
+        await fetch(GOOGLE_SCRIPT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(newData)
+        });
+        
+        updateSyncStatus('synced', '✓ Đã lưu lên cloud');
+        return true;
+      } catch(error) {
+        console.error('Lỗi gửi dữ liệu:', error);
+        updateSyncStatus('error', '✗ Lỗi lưu cloud');
+        return false;
+      }
+    }
+
+    // ===== CẬP NHẬT BẢNG =====
+    function updateTable() {
+      const tb = document.getElementById('wasteTable').querySelector('tbody');
+      tb.innerHTML = '';
+      
+      for(const row of data){
+        let tr = tb.insertRow();
+        tr.insertCell().innerText = row.ngay;
+        let cellDept = tr.insertCell();
+        cellDept.innerHTML = `<span style="color:${DEPARTMENT_COLOR[row.bophan] || "#333"}">${row.bophan}</span>`;
+        tr.insertCell().innerText = row.loairac;
+        tr.insertCell().innerText = row.trongluong;
+        tr.insertCell().innerText = row.thetich || '';
+        tr.insertCell().innerText = row.duongdi || '';
+        tr.insertCell().innerText = row.ghichu || '';
+      }
+      
+      updateKPI();
+      updateBarChart();
+    }
+
+    function updateKPI(){
+      let total = 0, organic = 0, recycle = 0, difficult = 0, hazard = 0;
+      for(const row of data){
+        let val = parseFloat(row.trongluong) || 0;
+        total += val;
+        if(row.loairac === "Hữu cơ") organic += val;
+        else if(row.loairac === "Tái chế") recycle += val;
+        else if(row.loairac === "Khó tái chế") difficult += val;
+        else if(row.loairac === "Nguy hại") hazard += val;
+      }
+      
+      document.getElementById('kpis').innerHTML = `
+      <div class="kpi-block" style="color:#1976d2">
+        <div class="kpi-title">Tổng trọng lượng</div>
+        <div class="kpi-num">${total.toFixed(2)} kg</div>
+      </div>
+      <div class="kpi-block" style="color:${DEPARTMENT_COLOR['Bếp']}">
+        <div class="kpi-title">Hữu cơ</div>
+        <div class="kpi-num">${organic.toFixed(2)} kg</div>
+      </div>
+      <div class="kpi-block" style="color:${DEPARTMENT_COLOR['Nhà Hàng']}">
+        <div class="kpi-title">Tái chế</div>
+        <div class="kpi-num">${recycle.toFixed(2)} kg</div>
+      </div>
+      <div class="kpi-block" style="color:${DEPARTMENT_COLOR['Public']}">
+        <div class="kpi-title">Khó tái chế</div>
+        <div class="kpi-num">${difficult.toFixed(2)} kg</div>
+      </div>
+      <div class="kpi-block" style="color:${DEPARTMENT_COLOR['Nhân Sự']}">
+        <div class="kpi-title">Nguy hại</div>
+        <div class="kpi-num">${hazard.toFixed(2)} kg</div>
+      </div>
+      `;
+    }
+
+    function updateBarChart() {
+      let barData = { "Hữu cơ": 0, "Tái chế": 0, "Khó tái chế": 0, "Nguy hại": 0 };
+      for(const row of data){
+        let val = parseFloat(row.trongluong) || 0;
+        if(row.loairac in barData) barData[row.loairac] += val;
+      }
+      
+      const all = Object.entries(barData);
+      let max = Math.max(...all.map(d => d[1]), 1);
+      let html = '';
+      
+      for(const [l, v] of all){
+        const colorMap = {
+          "Hữu cơ": "#23b486",
+          "Tái chế": "#1976d2",
+          "Khó tái chế": "#ef5350",
+          "Nguy hại": "#e68161"
+        };
+        const height = (v / max * 160 + 20);
+        html += `<div class="bar" style="height:${height}px; background:linear-gradient(to top,${colorMap[l]},#42a5f5);" title="${l}: ${v.toFixed(2)} kg">
+          ${v > 0 ? `<span>${v.toFixed(1)}</span>` : ''}
+        </div>`;
+      }
+      
+      document.getElementById('barchart').innerHTML = html;
+    }
+
+    // ===== XỬ LÝ FORM =====
+    document.getElementById('wasteForm').onsubmit = async function(e){
+      e.preventDefault();
+      
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = '⏳ Đang lưu...';
+      
+      let ng = document.getElementById('ngay').value;
+      let bp = document.getElementById('bophan').value;
+      let lr = document.getElementById('loairac').value;
+      let tl = document.getElementById('trongluong').value;
+      let tt = document.getElementById('thetich').value;
+      let dd = document.getElementById('duongdi').value;
+      let gc = document.getElementById('ghichu').value;
+      
+      if(!ng || !bp || !lr || !tl){
+        showAlert('⚠️ Vui lòng nhập đủ các trường bắt buộc!', 'error');
+        submitBtn.disabled = false;
+        submitBtn.textContent = '➕ Thêm dữ liệu';
+        return;
+      }
+      
+      const newData = { 
+        ngay: ng, 
+        bophan: bp, 
+        loairac: lr, 
+        trongluong: tl, 
+        thetich: tt, 
+        duongdi: dd, 
+        ghichu: gc 
+      };
+      
+      // Lưu local ngay lập tức
+      data.push(newData);
+      localStorage.setItem('wasteData', JSON.stringify(data));
+      updateTable();
+      
+      // Gửi lên cloud
+      const cloudSuccess = await sendToCloud(newData);
+      
+      if(cloudSuccess) {
+        showAlert('✅ Đã lưu dữ liệu và đồng bộ lên Google Sheets!', 'success');
+      } else {
+        showAlert('✅ Đã lưu local. ⚠️ Không thể đồng bộ lên Google Sheets (sẽ thử lại sau)', 'error');
+      }
+      
+      this.reset();
+      submitBtn.disabled = false;
+      submitBtn.textContent = '➕ Thêm dữ liệu';
+      
+      // Tự động tải lại sau 2 giây để đảm bảo đồng bộ
+      setTimeout(() => loadFromCloud(), 2000);
+    }
+
+    // ===== XUẤT CSV =====
+    function exportCSV() {
+      if(data.length == 0){
+        alert('⚠️ Chưa có dữ liệu để tải xuống!');
+        return;
+      }
+      
+      let csv = 'Ngày,Bộ phận,Loại rác,Trọng lượng (kg),Thể tích (ml),Đường đi của rác,Ghi chú\n';
+      for(const r of data){
+        csv += `${r.ngay},${r.bophan},${r.loairac},${r.trongluong},${r.thetich||''},${r.duongdi||''},${r.ghichu||''}\n`;
+      }
+      
+      let blob = new Blob(['\uFEFF' + csv], {type: 'text/csv;charset=utf-8;'});
+      let link = document.createElement('a');
+      link.download = 'du-lieu-quan-ly-rac-' + new Date().toISOString().split('T')[0] + '.csv';
+      link.href = URL.createObjectURL(blob);
+      link.click();
+    }
+
+    // ===== CHUYỂN TAB =====
+    function showTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(div => div.classList.remove('active'));
+      
+      if(tab === 'input') {
+        document.querySelector('.tab-btn:nth-child(1)').classList.add('active');
+        document.getElementById('tab-input').classList.add('active');
+      } else {
+        document.querySelector('.tab-btn:nth-child(2)').classList.add('active');
+        document.getElementById('tab-dashboard').classList.add('active');
+        showDepartTab2('TongHop');
+      }
+    }
+
+    // ===== DASHBOARD FUNCTIONS =====
+    function groupedSummaryByDepartment() {
+      const boPhans = ['Bếp','Nhà Hàng','Public','Kế Toán','Nhân Sự'];
+      let summary = {};
+      
+      for (const bp of boPhans) {
+        summary[bp] = {
+          total: 0,
+          organic: 0,
+          recycle: 0,
+          difficult: 0,
+          hazard: 0
+        };
+      }
+      
+      for (const row of data) {
+        if (!summary[row.bophan]) continue;
+        let val = parseFloat(row.trongluong) || 0;
+        summary[row.bophan].total += val;
+        if (row.loairac === 'Hữu cơ') summary[row.bophan].organic += val;
+        if (row.loairac === 'Tái chế') summary[row.bophan].recycle += val;
+        if (row.loairac === 'Khó tái chế') summary[row.bophan].difficult += val;
+        if (row.loairac === 'Nguy hại') summary[row.bophan].hazard += val;
+      }
+      
+      return summary;
+    }
+
+    let DASHBOARD_TAB2 = 'TongHop';
+
+    function showDepartTab2(tab) {
+      const tabMap = {
+        TongHop: { label: "Tổnghợp", color: "#1976d2" },
+        Bep: { label: "Bếp", color: DEPARTMENT_COLOR["Bếp"] },
+        NhaHang: { label: "NhàHàng", color: DEPARTMENT_COLOR["Nhà Hàng"] },
+        Public: { label: "Public", color: DEPARTMENT_COLOR["Public"] },
+        KeToan: { label: "KếToán", color: DEPARTMENT_COLOR["Kế Toán"] },
+        NhanSu: { label: "NhânSự", color: DEPARTMENT_COLOR["Nhân Sự"] }
+      };
+      
+      document.querySelectorAll('.depart-tab').forEach(btn => {
+        btn.classList.remove('active');
+        btn.style.color = "#1976d2";
+        btn.style.background = "#eee";
+        
+        Object.entries(tabMap).forEach(([k, v]) => {
+          if (btn.textContent.replace(/\s/g, '') === v.label) {
+            if (k === tab) {
+              btn.classList.add('active');
+              btn.style.color = "#fff";
+              btn.style.background = v.color;
+            }
+          }
+        });
+      });
+      
+      DASHBOARD_TAB2 = tab;
+      updateModernDashboard();
+    }
+
+    function dashboardDataByTab(tab) {
+      let rows = (tab==='TongHop') ? data
+        : data.filter(row =>
+            (tab==='Bep'&&row.bophan==='Bếp')
+         || (tab==='NhaHang'&&row.bophan==='Nhà Hàng')
+         || (tab==='Public'&&row.bophan==='Public')
+         || (tab==='KeToan'&&row.bophan==='Kế Toán')
+         || (tab==='NhanSu'&&row.bophan==='Nhân Sự')
+        );
+      
+      let sum = {organic:0,recycle:0,difficult:0,hazard:0,vuon:0,taisudung:0,thaira:0,count:0}, total=0;
+      let byType = {organic:0,recycle:0,difficult:0,hazard:0};
+      let byWay = {vuon:0,taisudung:0,thaira:0};
+      let details = {organic:{},recycle:{},difficult:{},hazard:{}};
+      
+      for(const row of rows){
+        let v=parseFloat(row.trongluong)||0, t=row.loairac, way=row.duongdi;
+        sum.count++; total+=v;
+        
+        let cat=t==='Hữu cơ'?'organic':t==='Tái chế'?'recycle':t==='Khó tái chế'?'difficult':t==='Nguy hại'?'hazard':null;
+        if(cat) {byType[cat]+=v; sum[cat]+=v;}
+        
+        if(way==='Vườn') {sum.vuon+=v; byWay.vuon+=v;}
+        if(way==='Tái sử dụng/Ve chai/cho heo') {sum.taisudung+=v; byWay.taisudung+=v;}
+        if(way==='Thải ra môi trường') {sum.thaira+=v; byWay.thaira+=v;}
+        
+        if(cat&&!details[cat][way]) details[cat][way]=0;
+        if(cat&&way) details[cat][way]+=v;
+      }
+      
+      sum.total=total;
+      return {rows, sum, byType, byWay, details};
+    }
+
+    function updateModernDashboard() {
+      const dashData = dashboardDataByTab(DASHBOARD_TAB2);
+      
+      let kpi = `
+        <div class="kpi-row" style="margin-bottom:16px;">
+          <div class="kpi-block" style="color:#1976d2"><div class="kpi-title">Tổng trọng lượng</div><div class="kpi-num">${dashData.sum.total.toFixed(2)} kg</div></div>
+          <div class="kpi-block" style="color:${DEPARTMENT_COLOR['Bếp']}"><div class="kpi-title">Hữu cơ</div><div class="kpi-num">${dashData.sum.organic.toFixed(2)} kg</div></div>
+          <div class="kpi-block" style="color:${DEPARTMENT_COLOR['Nhà Hàng']}"><div class="kpi-title">Tái chế</div><div class="kpi-num">${dashData.sum.recycle.toFixed(2)} kg</div></div>
+          <div class="kpi-block" style="color:${DEPARTMENT_COLOR['Public']}"><div class="kpi-title">Khó tái chế</div><div class="kpi-num">${dashData.sum.difficult.toFixed(2)} kg</div></div>
+          <div class="kpi-block" style="color:${DEPARTMENT_COLOR['Nhân Sự']}"><div class="kpi-title">Nguy hại</div><div class="kpi-num">${dashData.sum.hazard.toFixed(2)} kg</div></div>
+        </div>`;
+      
+      let canvas = `
+        <div class="chart-wrap" style="padding:0;gap:18px 2%;margin:0;">
+          <canvas id="dashboardPie" style="width:250px;height:250px"></canvas>
+          <canvas id="dashboardBar" style="width:250px;height:250px"></canvas>
+          <canvas id="dashboardStacked" style="width:250px;height:250px"></canvas>
+          <canvas id="dashboardLine" style="width:250px;height:250px"></canvas>
+          <canvas id="dashboardDeptCompare" style="width:250px;height:250px"></canvas>
+        </div>`;
+      
+      const departmentSummary = groupedSummaryByDepartment();
+      let table = `<h3 style="margin-top:20px;">🧾 So sánh các bộ phận</h3>
+      <table style="width:100%;background:#fff">
+        <thead>
+          <tr>
+            <th>Bộ phận</th>
+            <th>Tổng (kg)</th>
+            <th>Hữu cơ</th>
+            <th>Tái chế</th>
+            <th>Khó tái chế</th>
+            <th>Nguy hại</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${Object.entries(departmentSummary).map(([bp,d])=>`
+            <tr>
+              <td style="color:${DEPARTMENT_COLOR[bp]||'#333'};font-weight:600;">${bp}</td>
+              <td>${d.total.toFixed(2)}</td>
+              <td>${d.organic.toFixed(2)}</td>
+              <td>${d.recycle.toFixed(2)}</td>
+              <td>${d.difficult.toFixed(2)}</td>
+              <td>${d.hazard.toFixed(2)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>`;
+      
+      document.getElementById('dashboard-modern').innerHTML = kpi + canvas + table;
+      setTimeout(()=>renderModernCharts(dashData),120);
+    }
+
+    let dashboardPieObj, dashboardBarObj, dashboardStackedObj, dashboardLineObj, dashboardDeptCompareObj;
+
+    function renderModernCharts(dashData){
+      // Pie chart
+      let ctxPie = document.getElementById("dashboardPie")?.getContext('2d');
+      if(ctxPie) {
+        dashboardPieObj && dashboardPieObj.destroy();
+        dashboardPieObj = new Chart(ctxPie, {
+          type: "pie",
+          data: {
+            labels: ["Hữu cơ","Tái chế","Khó tái chế","Nguy hại"],
+            datasets:[{
+              data:[dashData.sum.organic,dashData.sum.recycle,dashData.sum.difficult,dashData.sum.hazard],
+              backgroundColor: ['#23b486','#1976d2','#ef5350','#e68161']
+            }]
+          },
+          options:{
+            plugins:{
+              legend: { labels: { font: { size: 11 }}},
+              title: {display:true, text:"Cơ cấu loại rác", font:{size: 14}}
+            }
+          }
+        });
+      }
+
+      // Bar chart
+      let ctxBar = document.getElementById("dashboardBar")?.getContext('2d');
+      if(ctxBar) {
+        dashboardBarObj && dashboardBarObj.destroy();
+        dashboardBarObj = new Chart(ctxBar, {
+          type:"bar",
+          data:{
+            labels:["Vườn","Tái sử dụng","Thải ra"],
+            datasets:[{
+              label:"kg",
+              data:[dashData.byWay.vuon,dashData.byWay.taisudung,dashData.byWay.thaira],
+              backgroundColor:['#23b486','#1976d2','#ef5350']
+            }]
+          },
+          options:{
+            plugins:{
+              legend: {display:false},
+              title: {display:true, text:"Phân bổ theo đường đi", font:{size: 14}}
+            },
+            scales:{
+              y:{beginAtZero:true}
+            }
+          }
+        });
+      }
+
+      // Stacked
+      let ctxStacked = document.getElementById("dashboardStacked")?.getContext('2d');
+      if(ctxStacked) {
+        dashboardStackedObj && dashboardStackedObj.destroy();
+        dashboardStackedObj = new Chart(ctxStacked, {
+          type:"bar",
+          data:{
+            labels:["Hữu cơ","Tái chế","Khó tái chế","Nguy hại"],
+            datasets:[
+              {label:"Vườn", data:[dashData.details.organic['Vườn']||0, dashData.details.recycle['Vườn']||0, dashData.details.difficult['Vườn']||0, dashData.details.hazard['Vườn']||0], backgroundColor:"#23b486"},
+              {label:"Tái sử dụng", data:[dashData.details.organic['Tái sử dụng/Ve chai/cho heo']||0, dashData.details.recycle['Tái sử dụng/Ve chai/cho heo']||0, dashData.details.difficult['Tái sử dụng/Ve chai/cho heo']||0, dashData.details.hazard['Tái sử dụng/Ve chai/cho heo']||0], backgroundColor:"#1976d2"},
+              {label:"Thải ra", data:[dashData.details.organic['Thải ra môi trường']||0, dashData.details.recycle['Thải ra môi trường']||0, dashData.details.difficult['Thải ra môi trường']||0, dashData.details.hazard['Thải ra môi trường']||0], backgroundColor:"#ef5350"}
+            ]
+          },
+          options:{
+            plugins:{
+              legend:{ position:'bottom', labels:{font:{size:10}} },
+              title: {display:true, text:"Chi tiết loại & đường đi", font:{size:14}}
+            },
+            scales:{
+              x:{stacked:true},
+              y:{stacked:true,beginAtZero:true}
+            }
+          }
+        });
+      }
+
+      // Line chart
+      let lineData={};
+      dashData.rows.forEach(r=>{
+        let d=r.ngay;
+        lineData[d]=(lineData[d]||0)+(parseFloat(r.trongluong)||0);
+      });
+      let ctxLine = document.getElementById("dashboardLine")?.getContext('2d');
+      if(ctxLine) {
+        dashboardLineObj && dashboardLineObj.destroy();
+        dashboardLineObj = new Chart(ctxLine,{
+          type:"line",
+          data:{
+            labels:Object.keys(lineData).sort(),
+            datasets:[{label:"kg/ngày",data:Object.values(lineData),borderColor:"#1976d2",backgroundColor:"rgba(25,118,210,0.1)"}]
+          },
+          options:{
+            plugins:{
+              legend:{ display:false },
+              title:{display:true, text:"Diễn biến theo ngày", font:{size:14}}
+            },
+            scales:{
+              y:{beginAtZero:true}
+            }
+          }
+        });
+      }
+
+      // Department compare
+      const departmentSummary = groupedSummaryByDepartment();
+      let deptLabels = Object.keys(departmentSummary);
+      let deptValues = Object.values(departmentSummary).map(d=>d.total);
+      let ctxDept = document.getElementById("dashboardDeptCompare")?.getContext('2d');
+      if(ctxDept) {
+        dashboardDeptCompareObj && dashboardDeptCompareObj.destroy();
+        dashboardDeptCompareObj = new Chart(ctxDept, {
+          type:"bar",
+          data:{
+            labels:deptLabels,
+            datasets:[{
+              label:"kg",
+              data:deptValues,
+              backgroundColor:deptLabels.map(bp=>DEPARTMENT_COLOR[bp]||"#333")
+            }]
+          },
+          options:{
+            plugins:{
+              legend:{display:false},
+              title:{display:true, text:"So sánh các bộ phận", font:{size:14}}
+            },
+            scales:{
+              y:{beginAtZero:true}
+            }
+          }
+        });
+      }
+    }
+
+    // ===== TỰ ĐỘNG TẢI DỮ LIỆU KHI MỞ TRANG =====
+    window.addEventListener("DOMContentLoaded", async function(){
+      // Set ngày hiện tại cho input
+      document.getElementById('ngay').value = new Date().toISOString().split('T')[0];
+      
+      // Tải dữ liệu từ cloud
+      await loadFromCloud();
+      
+      // Tự động đồng bộ mỗi 30 giây
+      autoSyncInterval = setInterval(() => {
+        if(syncStatus !== 'syncing') {
+          loadFromCloud();
+        }
+      }, 30000);
+    });
+
+    // Dừng auto-sync khi rời trang
+    window.addEventListener("beforeunload", function(){
+      if(autoSyncInterval) {
+        clearInterval(autoSyncInterval);
+      }
+    });
+  </script>
+</body>
+</html>
